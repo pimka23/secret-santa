@@ -1,4 +1,4 @@
-import { drawRecipients, makeGiftLink, readGift } from "./draw.mjs";
+import { drawRecipients, makeGiftLink, makeWishReply, readGift, readWishReply, withHash } from "./draw.mjs";
 
 const storageKey = "family-secret-santa-v1";
 const defaultEvent = "Семейный Тайный Санта";
@@ -102,6 +102,19 @@ function showSetup() {
   $("help-link").hidden = false;
 }
 
+async function copyLink(input, status, message) {
+  try {
+    await navigator.clipboard.writeText(input.value);
+    status.textContent = message;
+  } catch {
+    const field = input.closest("label[hidden]");
+    if (field) field.hidden = false;
+    input.focus();
+    input.select();
+    status.textContent = "Ссылка выделена. Скопируйте её вручную.";
+  }
+}
+
 function showResults(saved = true) {
   const draft = collectDraft();
   const participants = draft.participants.filter(({ name }) => name.trim());
@@ -133,16 +146,7 @@ function showResults(saved = true) {
     copy.className = "copy-button";
     copy.textContent = "Скопировать";
     copy.setAttribute("aria-label", "Скопировать ссылку для «" + name.trim() + "»");
-    copy.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(url);
-        status.textContent = "Ссылка для «" + name.trim() + "» скопирована.";
-      } catch {
-        input.focus();
-        input.select();
-        status.textContent = "Ссылка выделена. Скопируйте её вручную.";
-      }
-    });
+    copy.addEventListener("click", () => copyLink(input, status, "Ссылка для «" + name.trim() + "» скопирована."));
     row.append(label, copy);
     list.append(row);
   });
@@ -165,6 +169,10 @@ function saveEdits() {
   saveDraft();
 }
 
+function normalizeName(name) {
+  return name.trim().replace(/\s+/g, " ").normalize("NFC").toLocaleLowerCase("ru");
+}
+
 form.addEventListener("input", saveEdits);
 for (const field of eventFields) field.addEventListener("input", saveEdits);
 
@@ -180,7 +188,7 @@ form.addEventListener("submit", event => {
   const names = new Set();
   for (const row of participantList.children) {
     const input = row.querySelector(".participant-name");
-    const name = input.value.trim().replace(/\s+/g, " ").normalize("NFC").toLocaleLowerCase("ru");
+    const name = normalizeName(input.value);
     if (!name) {
       if (row.querySelector(".participant-wish").value.trim()) {
         showError("Добавьте имя участника с этим пожеланием.", input);
@@ -265,25 +273,156 @@ $("reveal").addEventListener("click", () => {
   $("recipient").focus();
 });
 
+$("copy-invite").addEventListener("click", () => {
+  const input = $("invite-link");
+  input.value = withHash(location.href, "wish");
+  copyLink(input, $("invite-status"), "Ссылка скопирована. Отправьте её участникам.");
+});
+
+$("wish-form").addEventListener("input", () => {
+  $("wish-error").hidden = true;
+  $("wish-output").hidden = true;
+});
+
+$("wish-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const name = $("wish-name");
+  if (!name.value.trim()) {
+    $("wish-error").hidden = false;
+    name.focus();
+    return;
+  }
+  $("wish-link").value = makeWishReply(location.href, name.value, $("wish-text").value);
+  $("wish-status").textContent = "";
+  $("wish-output").hidden = false;
+  $("copy-wish").focus();
+});
+
+$("copy-wish").addEventListener("click", () => {
+  copyLink($("wish-link"), $("wish-status"), "Ссылка скопирована. Вставь её в сообщение организатору.");
+});
+
+$("open-paste").addEventListener("click", event => {
+  event.preventDefault();
+  $("wish-paste").open = true;
+  $("pasted-link").focus();
+});
+
+$("paste-reply").addEventListener("submit", event => {
+  event.preventDefault();
+  const input = $("pasted-link");
+  let hash;
+  try {
+    hash = new URL(input.value).hash;
+  } catch {
+    hash = "";
+  }
+  if (!readWishReply(hash)) {
+    $("paste-error").hidden = false;
+    input.focus();
+    return;
+  }
+  $("paste-error").hidden = true;
+  $("wish-paste").open = false;
+  input.value = "";
+  location.hash = hash;
+});
+
+function findParticipantRows(name) {
+  const normalized = normalizeName(name);
+  return [...participantList.children].filter(row => (
+    normalizeName(row.querySelector(".participant-name").value) === normalized
+  ));
+}
+
+function showReply(reply) {
+  const rows = reply ? findParticipantRows(reply.name) : [];
+  $("reply-title").textContent = reply?.name ?? "Ссылка не открылась";
+  $("reply-text").hidden = !reply;
+  $("reply-text").textContent = reply?.wish || "Участник записался без пожелания.";
+  $("reply-status").textContent = "";
+  $("reply-home").href = assignments ? "#results" : "#setup";
+  const accept = $("accept-reply");
+  accept.hidden = !reply || rows.length > 1;
+  accept.textContent = "Сохранить ответ";
+
+  const intro = $("reply-intro");
+  if (!reply) {
+    intro.textContent = "Попросите участника прислать ссылку с ответом ещё раз.";
+  } else if (rows.length > 1) {
+    intro.textContent = "В списке есть несколько участников с этим именем. Уточните имена и снова откройте ответ.";
+  } else if (assignments && !rows.length) {
+    intro.textContent = "Этот участник добавился после жеребьёвки. Чтобы включить его, проведите розыгрыш заново и разошлите новые ссылки.";
+    accept.textContent = "Добавить и вернуться к настройке";
+  } else if (assignments) {
+    intro.textContent = "Сохраните ответ и повторно отправьте обновлённую ссылку тому, кто дарит подарок этому участнику.";
+  } else {
+    intro.textContent = "Сохраните ответ в браузере, в котором проводите розыгрыш.";
+  }
+}
+
+$("accept-reply").addEventListener("click", () => {
+  const reply = readWishReply(location.hash);
+  if (!reply) return;
+  const rows = findParticipantRows(reply.name);
+  if (rows.length > 1) return;
+  const row = rows[0] ?? [...participantList.children].find(element => (
+    !element.querySelector(".participant-name").value.trim()
+    && !element.querySelector(".participant-wish").value.trim()
+  )) ?? addRow().closest(".participant");
+  if (!rows.length) {
+    assignments = null;
+    row.querySelector(".participant-name").value = reply.name;
+  }
+  row.querySelector(".participant-wish").value = reply.wish;
+  updateRows();
+  clearError();
+  const saved = saveDraft();
+  $("accept-reply").hidden = true;
+  $("reply-status").textContent = saved
+    ? "Ответ сохранён."
+    : "Ответ добавлен на этой вкладке. Браузер не смог сохранить его после закрытия страницы.";
+  if (assignments) {
+    $("reply-status").textContent += " Откройте список ссылок и перешлите ссылки с обновлёнными пожеланиями.";
+  }
+  $("reply-home").href = assignments ? "#results" : "#setup";
+  $("reply-home").focus();
+});
+
+function loadOrganizer() {
+  const draft = readDraft();
+  populate(draft);
+  assignments = draft?.assignments ?? null;
+  organizerReady = true;
+}
+
 function route() {
   const hash = location.hash;
   const isGuest = hash.startsWith("#gift");
+  const isWish = hash === "#wish";
+  const isReply = hash.startsWith("#wish-reply");
   $("guest").hidden = !isGuest;
-  $("organizer").hidden = isGuest;
-  if (isGuest) {
+  $("wish-entry").hidden = !isWish;
+  $("wish-reply").hidden = !isReply;
+  $("organizer").hidden = isGuest || isWish || isReply;
+  if (isGuest || isWish || isReply) {
     $("help-link").hidden = true;
-    showGuest(hash);
+    if (isGuest) showGuest(hash);
+    if (isReply) {
+      if (!organizerReady) loadOrganizer();
+      showReply(readWishReply(hash));
+    }
     return;
   }
-  if (!organizerReady) {
-    const draft = readDraft();
-    populate(draft);
-    assignments = draft?.assignments ?? null;
-    organizerReady = true;
-  }
+  if (!organizerReady) loadOrganizer();
   if (assignments) showResults();
   else showSetup();
 }
 
 window.addEventListener("hashchange", route);
+window.addEventListener("storage", event => {
+  if (!organizerReady || (event.key !== storageKey && event.key !== null)) return;
+  loadOrganizer();
+  route();
+});
 route();

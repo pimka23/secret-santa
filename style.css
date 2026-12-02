@@ -18,7 +18,7 @@
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; }
 a { color: inherit; }
-button, input { font: inherit; }
+button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid #a47731; outline-offset: 3px; }
 h1, h2, h3, p { margin: 0; }
@@ -76,15 +76,24 @@ h1, h2, h3, p { margin: 0; }
 .section-heading p, .card-heading p { margin-top: 8px; color: var(--quiet); line-height: 1.55; }
 .layout { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr); align-items: start; gap: 22px; }
 .card { background: var(--white); border: 1px solid var(--line); border-radius: 16px; }
-.participants, .settings, .how, .share-card { padding: clamp(19px, 3vw, 29px); }
+.participants, .settings, .how, .share-card, .wish-collection { padding: clamp(19px, 3vw, 29px); }
 .card h3, .how h3 { font: 400 26px/1.1 var(--serif); letter-spacing: -.025em; }
 .card-heading p { font-size: 14px; }
+.wish-collection { margin-bottom: 20px; background: #efeddf; }
+.collection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; margin-top: 13px; }
+.collection-actions .copy-button { background: var(--white); }
+.collection-actions .copy-button:hover { background: #f9f7ee; }
+.link-field { display: grid; gap: 5px; max-width: 550px; margin-top: 10px; font-size: 14px; font-weight: 650; }
+.wish-paste { max-width: 620px; margin: -34px 0 34px; font-size: 14px; }
+.wish-paste summary { width: fit-content; color: var(--green); font-weight: 700; cursor: pointer; }
+.wish-paste .wish-form { margin-top: 10px; }
 .participant-list { display: grid; gap: 11px; margin-top: 22px; }
 .participant { display: grid; align-items: center; grid-template-columns: 31px minmax(0, 1fr) 32px; gap: 9px; }
 .participant-index { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 7px; color: var(--green); background: #eef0e7; font-size: 12px; font-weight: 700; }
 .participant-inputs { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 9px; }
-input { width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid #dfe3d8; border-radius: 8px; background: #fdfcf8; color: var(--ink); }
-input::placeholder { color: #617065; opacity: 1; }
+input, textarea { width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid #dfe3d8; border-radius: 8px; background: #fdfcf8; color: var(--ink); }
+textarea { display: block; resize: vertical; }
+input::placeholder, textarea::placeholder { color: #617065; opacity: 1; }
 input[aria-invalid="true"] { border-color: #9e3b2b; }
 .remove-button { min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--quiet); font-size: 23px; }
 .remove-button:hover:not(:disabled) { background: #f6e8df; color: #873322; }
@@ -126,12 +135,22 @@ input[aria-invalid="true"] { border-color: #9e3b2b; }
 .copy-button { min-height: 44px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 8px; background: #eef0e7; color: var(--green); font-size: 14px; font-weight: 700; }
 .copy-button:hover { background: #e1e9db; }
 .status { min-height: 1.5em; margin: 12px 0 5px; color: var(--quiet); font-size: 14px; }
+.compact-status { min-height: 0; }
+.compact-status:empty { display: none; }
 .share-card .text-button { display: block; text-align: left; }
 .guest { padding-block: clamp(30px, 8vw, 90px); }
 .guest-card { max-width: 640px; margin-inline: auto; padding: clamp(24px, 6vw, 56px); text-align: center; overflow-wrap: anywhere; }
 .guest-symbol { display: grid; place-items: center; width: 62px; height: 62px; margin: 0 auto 20px; border-radius: 18px; background: var(--green); color: var(--gold); font-size: 36px; }
 .guest h1 { margin-top: 10px; font: 400 clamp(36px, 7vw, 58px)/1.07 var(--serif); letter-spacing: -.045em; }
 .guest-intro { margin-block: 13px 21px; color: var(--quiet); line-height: 1.6; }
+.wish-form { display: grid; gap: 8px; text-align: left; }
+.wish-form label { font-size: 14px; font-weight: 700; }
+.wish-form label span { color: var(--quiet); font-weight: 400; }
+.wish-form button { justify-self: start; margin-top: 5px; }
+.wish-form input + label { margin-top: 6px; }
+#wish-output { margin-top: 23px; padding-top: 18px; border-top: 1px solid var(--line); }
+.reply-text { margin: 0 0 16px; }
+#reply-home { display: block; margin-top: 8px; }
 .guest-details { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0 0 22px; }
 .guest-details div { padding: 10px 14px; border-radius: 8px; background: #efeddf; }
 .guest-details dt { font-size: 12px; color: var(--quiet); }
@@ -164,7 +183,8 @@ input[aria-invalid="true"] { border-color: #9e3b2b; }
   .participant-inputs { grid-template-columns: minmax(0, 1fr); gap: 5px; }
   .participant-list { gap: 14px; }
   .settings-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 9px; }
-  input { font-size: 16px; }
+  input, textarea { font-size: 16px; }
+  .wish-paste { margin-top: -22px; }
   .share-row input { font-size: 16px; }
 }
 @media (max-width: 360px) {

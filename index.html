@@ -34,13 +34,27 @@
       <section class="setup" id="setup" aria-labelledby="setup-title">
         <div class="section-heading">
           <h2 id="setup-title">Настройте розыгрыш</h2>
-          <p>Добавьте участников и договоритесь о подарках.</p>
+          <p>Соберите пожелания и разыграйте, кто кому дарит подарок.</p>
         </div>
+        <section class="card wish-collection" aria-labelledby="collection-title">
+          <div class="card-heading">
+            <h3 id="collection-title">Соберите пожелания</h3>
+            <p>Отправьте общую ссылку семье. Каждый впишет своё имя и пожелание, а затем пришлёт вам ссылку с ответом.</p>
+          </div>
+          <div class="collection-actions">
+            <button type="button" class="copy-button" id="copy-invite">Скопировать ссылку для участников</button>
+            <a class="text-button" href="#wish-paste" id="open-paste">Вставить ссылку с ответом</a>
+          </div>
+          <label class="link-field" id="invite-link-field" hidden>Ссылка для участников
+            <input id="invite-link" type="url" readonly>
+          </label>
+          <p class="status compact-status" role="status" id="invite-status"></p>
+        </section>
         <div class="layout">
           <form id="draw-form" class="card participants">
             <div class="card-heading">
               <h3>Участники</h3>
-              <p>Хотя бы два человека. Одно имя на строку.</p>
+              <p>Открывайте ссылки с ответами, чтобы добавить участников. Для розыгрыша нужны хотя бы два человека.</p>
             </div>
             <div id="participant-list" class="participant-list"></div>
             <button type="button" class="add-button" id="add-participant"><span aria-hidden="true">+</span> Добавить участника</button>
@@ -69,7 +83,7 @@
             <section class="how" id="how" aria-labelledby="how-title">
               <h3 id="how-title">Как это работает</h3>
               <ol>
-                <li>Добавьте имена и пожелания.</li>
+                <li>Поделитесь ссылкой и соберите ответы участников.</li>
                 <li>Разыграйте, кто кому дарит подарок.</li>
                 <li>Отправьте каждому его личную ссылку.</li>
               </ol>
@@ -90,6 +104,15 @@
           <button type="button" class="text-button" id="delete-draw">Удалить данные из этого браузера</button>
         </div>
       </section>
+      <details class="wish-paste" id="wish-paste">
+        <summary>Вставить ссылку с ответом</summary>
+        <form id="paste-reply" class="wish-form">
+          <label for="pasted-link">Ссылка из сообщения участника</label>
+          <input id="pasted-link" type="url" required>
+          <button type="submit" class="copy-button">Открыть ответ</button>
+          <p class="error" id="paste-error" role="alert" hidden>Проверьте, что скопировали ссылку с ответом целиком.</p>
+        </form>
+      </details>
       <noscript><p class="error">Включите JavaScript в браузере, чтобы провести розыгрыш.</p></noscript>
     </div>
 
@@ -109,6 +132,41 @@
         <a class="text-button" id="guest-home" href="./" hidden>На главную</a>
       </div>
     </section>
+
+    <section class="guest" id="wish-entry" aria-labelledby="wish-title" hidden>
+      <div class="guest-card card">
+        <span class="guest-symbol" aria-hidden="true">✦</span>
+        <h1 id="wish-title">Что тебе подарить?</h1>
+        <p class="guest-intro">Напиши, какой подарок тебя порадует, и отправь ответ организатору.</p>
+        <form class="wish-form" id="wish-form">
+          <label for="wish-name">Твоё имя или прозвище</label>
+          <input id="wish-name" maxlength="60" required>
+          <label for="wish-text">Твоё пожелание <span>(необязательно)</span></label>
+          <textarea id="wish-text" maxlength="240" rows="3" placeholder="Например, книга или что-то для кухни"></textarea>
+          <p class="error" id="wish-error" role="alert" hidden>Впиши своё имя.</p>
+          <button type="submit" class="primary-button">Подготовить ответ</button>
+        </form>
+        <div class="wish-form" id="wish-output" hidden>
+          <label for="wish-link">Отправь эту ссылку организатору</label>
+          <input id="wish-link" type="url" readonly>
+          <button type="button" class="copy-button" id="copy-wish">Скопировать ответ</button>
+          <p class="status compact-status" id="wish-status" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="guest" id="wish-reply" aria-labelledby="reply-title" hidden>
+      <div class="guest-card card">
+        <span class="guest-symbol" aria-hidden="true">✦</span>
+        <p class="eyebrow">Ответ участника</p>
+        <h1 id="reply-title"></h1>
+        <p class="guest-intro" id="reply-intro"></p>
+        <p class="reveal-panel wish reply-text" id="reply-text" hidden></p>
+        <button type="button" class="primary-button" id="accept-reply">Добавить в розыгрыш</button>
+        <p class="status compact-status" id="reply-status" role="status"></p>
+        <a class="text-button" id="reply-home" href="#setup">К розыгрышу</a>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer page-width">
@@ -121,7 +179,7 @@
       <span class="participant-index" aria-hidden="true"></span>
       <div class="participant-inputs">
         <input class="participant-name" maxlength="60" placeholder="Имя">
-        <input class="participant-wish" maxlength="240" placeholder="Пожелание">
+        <textarea class="participant-wish" maxlength="240" rows="1" placeholder="Пожелание"></textarea>
       </div>
       <button type="button" class="remove-button" title="Удалить участника"><span aria-hidden="true">×</span></button>
     </div>
