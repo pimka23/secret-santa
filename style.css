@@ -54,11 +54,11 @@ h1, h2, h3, p { margin: 0; }
 .hero h1 { margin: 13px 0 16px; font: 400 clamp(49px, 7vw, 83px)/1.02 var(--serif); letter-spacing: -.055em; }
 .hero h1 em { color: var(--gold); font-weight: inherit; }
 .hero-content > p:not(.eyebrow) { max-width: 365px; color: #e0e6dc; line-height: 1.65; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 28px; }
 .hero-link {
   display: inline-flex;
   gap: 15px;
   align-items: center;
-  margin-top: 28px;
   padding: 12px 17px;
   border: 1px solid #e5ca9070;
   border-radius: 9px;
@@ -69,6 +69,8 @@ h1, h2, h3, p { margin: 0; }
   font-weight: 650;
 }
 .hero-link:hover { background: #28503f; }
+.hero-link-primary { background: var(--gold); color: var(--ink); }
+.hero-link-primary:hover { background: #f5e1b5; }
 
 .setup { padding-block: 51px 54px; scroll-margin-top: 20px; }
 .section-heading { margin-bottom: 23px; }
@@ -151,6 +153,14 @@ input[aria-invalid="true"] { border-color: #9e3b2b; }
 #wish-output { margin-top: 23px; padding-top: 18px; border-top: 1px solid var(--line); }
 .reply-text { margin: 0 0 16px; }
 #reply-home { display: block; margin-top: 8px; }
+.room-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; }
+.room-personal-link { display: inline-block; margin-top: 7px; }
+.room-roster { margin: 20px 0; padding: 18px; border-radius: 12px; background: #efeddf; text-align: left; }
+.room-roster h2 { font: 400 26px/1.1 var(--serif); }
+.room-roster ul { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
+.room-roster li { padding: 5px 9px; border-radius: 6px; background: var(--white); font-size: 14px; }
+.room-result-actions { margin-top: 13px; }
+.room-link-field { margin-inline: auto; text-align: left; }
 .guest-details { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0 0 22px; }
 .guest-details div { padding: 10px 14px; border-radius: 8px; background: #efeddf; }
 .guest-details dt { font-size: 12px; color: var(--quiet); }

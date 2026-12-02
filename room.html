@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://secret-santa-rooms.pimka23.workers.dev http://localhost:8787; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="theme-color" content="#113629">
+  <title>Закрытый розыгрыш · Тайный Санта</title>
+  <link rel="icon" href="assets/star.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="room.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="page-width header-inner">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✦</span> Тайный Санта</a>
+    </div>
+  </header>
+  <main class="page-width">
+    <section class="guest" aria-labelledby="room-title">
+      <div class="guest-card card">
+        <span class="guest-symbol" aria-hidden="true">✦</span>
+        <p class="eyebrow">Закрытый розыгрыш</p>
+        <h1 id="room-title">Тайный Санта</h1>
+        <p class="guest-intro" id="room-intro" aria-live="polite"></p>
+        <p class="error" role="alert" id="room-error" hidden></p>
+
+        <form class="wish-form" id="room-form" hidden>
+          <div class="wish-form" id="room-create-fields" hidden>
+            <label for="room-name">Название</label>
+            <input id="room-name" maxlength="80" placeholder="Семейный Тайный Санта">
+          </div>
+          <label for="room-member-name">Ваше имя или прозвище</label>
+          <input id="room-member-name" maxlength="60" required>
+          <label for="room-wish">Ваше пожелание <span>(необязательно)</span></label>
+          <textarea id="room-wish" maxlength="240" rows="3"></textarea>
+          <button type="submit" class="primary-button" id="room-submit"></button>
+        </form>
+
+        <div id="room-host-panel" hidden>
+          <div class="room-actions">
+            <button type="button" class="copy-button" id="room-invite-copy">Скопировать приглашение</button>
+            <button type="button" class="text-button" id="room-host-copy">Скопировать ссылку организатора</button>
+          </div>
+          <a class="text-button room-personal-link" id="room-own-link" hidden>Открыть свою страницу участника</a>
+          <label class="link-field room-link-field" id="room-host-link-field" hidden>Ссылка для копирования
+            <input id="room-host-link" type="url" readonly>
+          </label>
+          <p class="status compact-status" role="status" id="room-host-status"></p>
+          <div class="room-roster">
+            <h2>Участники <span id="room-count"></span></h2>
+            <ul id="room-participants"></ul>
+          </div>
+          <div class="room-actions">
+            <button type="button" class="primary-button" id="room-draw">Провести жеребьёвку</button>
+            <button type="button" class="text-button room-refresh">Обновить список</button>
+          </div>
+        </div>
+
+        <div id="room-member-panel" hidden>
+          <button type="button" class="primary-button" id="room-reveal" hidden>Открыть результат</button>
+          <button type="button" class="primary-button room-refresh" id="room-check" hidden>Проверить результат</button>
+          <div class="reveal-panel" id="room-result" hidden>
+            <p>Ваш подарок получит</p>
+            <h2 id="room-recipient" tabindex="-1"></h2>
+            <p class="wish" id="room-recipient-wish"></p>
+          </div>
+          <div class="room-actions room-result-actions">
+            <button type="button" class="text-button" id="room-member-copy">Скопировать личную ссылку</button>
+            <a class="text-button" id="room-return-host" hidden>Вернуться к управлению</a>
+          </div>
+          <label class="link-field room-link-field" id="room-member-link-field" hidden>Личная ссылка
+            <input id="room-member-link" type="url" readonly>
+          </label>
+          <p class="status compact-status" role="status" id="room-member-status"></p>
+        </div>
+        <button type="button" class="copy-button room-refresh" id="room-retry" hidden>Повторить</button>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer page-width">
+    <span>✦ &nbsp; Тайный Санта</span>
+    <p>Без рекламы, cookies и регистрации</p>
+  </footer>
+</body>
+</html>
