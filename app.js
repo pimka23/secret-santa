@@ -98,7 +98,7 @@ function showSetup() {
   $("setup").hidden = false;
   $("results").hidden = true;
   $("hero-link").href = "#setup";
-  $("hero-link").firstChild.textContent = "Настроить розыгрыш ";
+  $("hero-link").firstChild.textContent = "Розыгрыш в браузере ";
   $("help-link").hidden = false;
 }
 
