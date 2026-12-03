@@ -33,9 +33,10 @@ npx wrangler@4 dev --port 8787 --var APP_ORIGIN:http://localhost:3000
 Откройте [Cloud Shell](https://yandex.cloud/ru/docs/console/quickstart/cloud-shell) в консоли Yandex Cloud. Впишите ID каталога, в котором нужно создать ресурсы.
 
 ```sh
-git clone --branch yandex-backend --depth 1 https://github.com/pimka23/secret-santa.git
-cd secret-santa
-bash server/deploy-yandex.sh 'ID_КАТАЛОГА'
+santa_dir=$(mktemp -d /tmp/secret-santa.XXXXXX) &&
+git clone --branch yandex-backend --depth 1 https://github.com/pimka23/secret-santa.git "$santa_dir" &&
+cd "$santa_dir" &&
+npm_config_cache="$santa_dir/.npm-cache" bash server/deploy-yandex.sh 'ID_КАТАЛОГА'
 ```
 
 Скрипт подготовит YDB Serverless, сервисный аккаунт и функцию. В конце он выведет публичный адрес функции. Укажите его в `regionalEndpoint` в `room.js`, чтобы новые комнаты создавались через YDB.
