@@ -1,6 +1,7 @@
 const productionApiOrigin = "https://secret-santa-rooms.pimka23.workers.dev";
-const apiOrigin = location.hostname === "localhost" ? "http://localhost:8787" : productionApiOrigin;
-const regionalEndpoint = "";
+const localDevelopment = location.hostname === "localhost";
+const apiOrigin = localDevelopment ? "http://localhost:8787" : productionApiOrigin;
+const regionalEndpoint = localDevelopment ? "" : "https://functions.yandexcloud.net/d4e9qoef5fj9i7fu3662";
 const $ = id => document.getElementById(id);
 const form = $("room-form");
 const roomTitle = $("room-title");
