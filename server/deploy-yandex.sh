@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 1 || ! "$1" =~ ^[a-z0-9]{20}$ ]]; then
+  echo "Укажите ID каталога Yandex Cloud: bash server/deploy-yandex.sh <ID>" >&2
+  exit 2
+fi
+
+folder_id=$1
+resource_name=secret-santa-rooms
+project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$project_dir"
+
+for tool in yc jq node npm zip curl; do
+  if ! command -v "$tool" >/dev/null; then
+    echo "В Cloud Shell не найдена команда $tool." >&2
+    exit 2
+  fi
+done
+
+work_dir=$(mktemp -d)
+trap 'rm -rf -- "$work_dir"' EXIT
+
+zip -q "$work_dir/function.zip" package.json package-lock.json draw.mjs \
+  server/worker.mjs server/yandex-function.js server/ydb-storage.mjs
+printf '%s\n' 'export { handler } from "./server/yandex-function.js";' > "$work_dir/index.js"
+zip -q -j "$work_dir/function.zip" "$work_dir/index.js"
+
+echo "Устанавливаю зависимости для подготовки таблицы."
+npm ci --ignore-scripts --no-audit --no-fund
+
+find_resource_id() {
+  yc "$@" list --folder-id "$folder_id" --format json |
+    jq -r --arg name "$resource_name" '.[]? | select(.name == $name) | .id'
+}
+
+echo "Подготавливаю YDB Serverless и сервисный аккаунт."
+database_id=$(find_resource_id ydb database)
+if [[ -z "$database_id" ]]; then
+  database_id=$(yc ydb database create --name "$resource_name" --serverless \
+    --folder-id "$folder_id" --format json | jq -er .id)
+fi
+database=$(yc ydb database get --id "$database_id" --format json)
+database_endpoint=$(jq -er 'select(.serverless_database != null) | .endpoint' <<< "$database")
+
+service_account_id=$(find_resource_id iam service-account)
+if [[ -z "$service_account_id" ]]; then
+  service_account_id=$(yc iam service-account create --name "$resource_name" \
+    --folder-id "$folder_id" --format json | jq -er .id)
+fi
+
+bindings=$(yc ydb database list-access-bindings --id "$database_id" --format json)
+if ! jq -e --arg id "$service_account_id" '.[]? | select(.role_id == "ydb.editor" and .subject.id == $id)' \
+  >/dev/null <<< "$bindings"; then
+  yc ydb database add-access-binding --id "$database_id" --role ydb.editor \
+    --service-account-id "$service_account_id"
+fi
+
+YDB_CONNECTION_STRING="$database_endpoint" node --input-type=module <<'JS'
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { AccessTokenCredentialsProvider } from "@ydbjs/auth/access-token";
+import { Driver } from "@ydbjs/core";
+import { query } from "@ydbjs/query";
+
+const endpoint = new URL(process.env.YDB_CONNECTION_STRING);
+if (endpoint.protocol !== "grpcs:" || !endpoint.hostname.endsWith(".yandexcloud.net")) {
+  throw new Error("Не удалось подтвердить адрес базы Yandex Cloud.");
+}
+const token = execFileSync("yc", ["iam", "create-token"], { encoding: "utf8" }).trim();
+const driver = new Driver(endpoint.href, { credentialsProvider: new AccessTokenCredentialsProvider({ token }) });
+try {
+  await driver.ready(AbortSignal.timeout(30000));
+  const sql = query(driver);
+  const schema = await readFile("server/rooms.yql", "utf8");
+  await sql(schema).idempotent(true).timeout(30000);
+} finally {
+  driver.close();
+}
+JS
+
+echo "Публикую функцию."
+function_id=$(find_resource_id serverless function)
+if [[ -z "$function_id" ]]; then
+  function_id=$(yc serverless function create --name "$resource_name" \
+    --folder-id "$folder_id" --format json | jq -er .id)
+fi
+
+yc serverless function version create --function-id "$function_id" \
+  --runtime nodejs22 --entrypoint index.handler --memory 256MB --execution-timeout 10s \
+  --source-path "$work_dir/function.zip" --service-account-id "$service_account_id" \
+  --environment "YDB_CONNECTION_STRING=$database_endpoint"
+yc serverless function allow-unauthenticated-invoke --id "$function_id"
+
+function_url="https://functions.yandexcloud.net/$function_id"
+curl --silent --show-error --fail --retry 4 --retry-all-errors --max-time 10 \
+  --get --request OPTIONS --data-urlencode 'path=/api/rooms' \
+  --header 'Origin: https://pimka23.github.io' --header 'Access-Control-Request-Method: POST' \
+  --dump-header "$work_dir/headers" --output /dev/null "$function_url"
+if ! grep -qi '^access-control-allow-origin: https://pimka23\.github\.io' "$work_dir/headers"; then
+  echo "Функция развёрнута, но браузер пока не получил разрешение на запросы: $function_url" >&2
+  exit 1
+fi
+printf '\nАдрес функции: %s\n' "$function_url"

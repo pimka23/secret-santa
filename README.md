@@ -28,6 +28,20 @@ npx wrangler@4 dev --port 8787 --var APP_ORIGIN:http://localhost:3000
 
 Этот вариант использует прямой HTTPS-адрес Cloud Functions и базу YDB Serverless. Для небольшого семейного розыгрыша предусмотрены [нетарифицируемые месячные лимиты](https://yandex.cloud/ru/docs/billing/concepts/serverless-free-tier). Для создания ресурсов нужен платёжный аккаунт. Превышение лимитов оплачивается по тарифу.
 
+### Через Cloud Shell
+
+Откройте [Cloud Shell](https://yandex.cloud/ru/docs/console/quickstart/cloud-shell) в консоли Yandex Cloud. Впишите ID каталога, в котором нужно создать ресурсы.
+
+```sh
+git clone --branch yandex-backend --depth 1 https://github.com/pimka23/secret-santa.git
+cd secret-santa
+bash server/deploy-yandex.sh 'ID_КАТАЛОГА'
+```
+
+Скрипт подготовит YDB Serverless, сервисный аккаунт и функцию. В конце он выведет публичный адрес функции. Укажите его в `regionalEndpoint` в `room.js`, чтобы новые комнаты создавались через YDB.
+
+### Через консоль управления
+
 1. Создайте YDB в режиме **Serverless** и выполните `server/rooms.yql` в редакторе YDB.
 2. Создайте сервисный аккаунт с ролью `ydb.editor` на эту базу. Выберите его в настройках версии Cloud Functions, чтобы функция получала временные учётные данные через сервис метаданных.
 3. Создайте функцию на **Node.js 22** с точкой входа `server/yandex-function.handler`. Загрузите ZIP с `package.json`, `package-lock.json`, `draw.mjs`, `server/worker.mjs`, `server/ydb-storage.mjs` и `server/yandex-function.js`. Установите тайм-аут 10 секунд.
