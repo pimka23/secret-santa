@@ -41,8 +41,8 @@ publish_site() {
     yc serverless api-gateway update --id "$gateway_id" --spec "$work_dir/gateway.yaml"
   fi
   domain=$(yc serverless api-gateway get --id "$gateway_id" --format json | jq -er .domain)
-  if [[ ! "$domain" =~ ^[a-z0-9-]+\.apigw\.yandexcloud\.net$ ]]; then
-    echo "Не удалось подтвердить адрес сайта API Gateway." >&2
+  if [[ ! "$domain" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)?\.apigw\.yandexcloud\.net$ ]]; then
+    printf 'Не удалось подтвердить адрес API Gateway: %s\n' "$domain" >&2
     exit 1
   fi
   curl --silent --show-error --fail --retry 4 --retry-all-errors --max-time 10 \

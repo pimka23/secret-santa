@@ -47,7 +47,9 @@ export function createHandler(storageFor = ydbRoomStorage) {
     let appOrigin = githubOrigin;
     if (site) {
       const host = headers.get("Host")?.toLowerCase();
-      if (!/^[a-z0-9-]+\.apigw\.yandexcloud\.net$/.test(host ?? "")) return failure(403, "forbidden");
+      if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)?\.apigw\.yandexcloud\.net$/.test(host ?? "")) {
+        return failure(403, "forbidden");
+      }
       appOrigin = "https://" + host;
       path = new URL(event.url ?? event.path ?? "/", appOrigin).pathname;
       if (method === "GET" && publicFiles.has(path)) return servePage(path);
