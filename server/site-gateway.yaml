@@ -4,42 +4,117 @@ info:
   version: 1.0.0
 paths:
   /:
-    get: &site
+    get:
       x-yc-apigateway-integration:
         type: cloud_functions
         function_id: __FUNCTION_ID__
-        payload_format_version: "1.0"
+        payload_format_version: '1.0'
         context:
           surface: site
       responses:
         default:
           description: Secret Santa response
   /room.html:
-    get: *site
+    get:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: '1.0'
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response
   /room.js:
-    get: *site
+    get:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: '1.0'
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response
   /style.css:
-    get: *site
+    get:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: '1.0'
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response
   /assets/star.svg:
-    get: *site
+    get:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: '1.0'
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response
   /api/rooms:
-    post: *site
+    post:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: '1.0'
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response
   /api/rooms/{id}:
     parameters:
-      - &roomId
-        name: id
-        in: path
-        required: true
-        schema:
-          type: string
-    get: *site
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: '1.0'
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response
   /api/rooms/{id}/{action}:
     parameters:
-      - *roomId
-      - name: action
-        in: path
-        required: true
-        schema:
-          type: string
-    get: *site
-    post: *site
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: action
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: '1.0'
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response
+    post:
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: '1.0'
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response

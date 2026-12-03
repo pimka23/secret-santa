@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# < 1 || $# > 2 || ! "$1" =~ ^[a-z0-9]{20}$ || ( $# == 2 && "$2" != --site ) ]]; then
-  echo "Укажите ID каталога Yandex Cloud: bash server/deploy-yandex.sh <ID> [--site]" >&2
+if [[ $# < 1 || $# > 2 || ! "$1" =~ ^[a-z0-9]{20}$ || ( $# == 2 && "$2" != --site && "$2" != --gateway-only ) ]]; then
+  echo "Укажите ID каталога Yandex Cloud: bash server/deploy-yandex.sh <ID> [--site|--gateway-only]" >&2
   exit 2
 fi
 
@@ -11,12 +11,57 @@ resource_name=secret-santa-rooms
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$project_dir"
 
-for tool in yc jq node npm curl; do
+mode=${2:-}
+required_tools=(yc jq curl)
+if [[ "$mode" != --gateway-only ]]; then
+  required_tools+=(node npm)
+fi
+
+for tool in "${required_tools[@]}"; do
   if ! command -v "$tool" >/dev/null; then
     echo "В Cloud Shell не найдена команда $tool." >&2
     exit 2
   fi
 done
+
+find_resource_id() {
+  yc "$@" list --folder-id "$folder_id" --format json |
+    jq -r --arg name "$resource_name" '.[]? | select(.name == $name) | .id'
+}
+
+publish_site() {
+  local function_id=$1 gateway_id domain
+  echo "Публикую сайт на API Gateway."
+  sed "s/__FUNCTION_ID__/$function_id/g" server/site-gateway.yaml > "$work_dir/gateway.yaml"
+  gateway_id=$(find_resource_id serverless api-gateway)
+  if [[ -z "$gateway_id" ]]; then
+    gateway_id=$(yc serverless api-gateway create --name "$resource_name" --folder-id "$folder_id" \
+      --spec "$work_dir/gateway.yaml" --format json | jq -er .id)
+  else
+    yc serverless api-gateway update --id "$gateway_id" --spec "$work_dir/gateway.yaml"
+  fi
+  domain=$(yc serverless api-gateway get --id "$gateway_id" --format json | jq -er .domain)
+  if [[ ! "$domain" =~ ^[a-z0-9-]+\.apigw\.yandexcloud\.net$ ]]; then
+    echo "Не удалось подтвердить адрес сайта API Gateway." >&2
+    exit 1
+  fi
+  curl --silent --show-error --fail --retry 4 --retry-all-errors --max-time 10 \
+    --output "$work_dir/site.html" "https://$domain/"
+  grep -q 'room-form' "$work_dir/site.html"
+  printf '\nАдрес сайта: https://%s/\n' "$domain"
+}
+
+if [[ "$mode" == --gateway-only ]]; then
+  work_dir=$(mktemp -d)
+  trap 'rm -rf -- "$work_dir"' EXIT
+  function_id=$(find_resource_id serverless function)
+  if [[ -z "$function_id" ]]; then
+    echo "Функция $resource_name не найдена. Сначала запустите скрипт с параметром --site." >&2
+    exit 1
+  fi
+  publish_site "$function_id"
+  exit
+fi
 
 if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)'; then
   if [[ ${SANTA_NODE_BOOTSTRAPPED:-} == 1 ]]; then
@@ -42,11 +87,6 @@ printf '%s\n' 'export { handler } from "./server/yandex-function.js";' > "$funct
 
 echo "Устанавливаю зависимости для подготовки таблицы."
 npm ci --ignore-scripts --no-audit --no-fund
-
-find_resource_id() {
-  yc "$@" list --folder-id "$folder_id" --format json |
-    jq -r --arg name "$resource_name" '.[]? | select(.name == $name) | .id'
-}
 
 echo "Подготавливаю YDB Serverless и сервисный аккаунт."
 database_id=$(find_resource_id ydb database)
@@ -117,23 +157,6 @@ if ! grep -qi '^access-control-allow-origin: https://pimka23\.github\.io' "$work
 fi
 printf '\nАдрес функции: %s\n' "$function_url"
 
-if [[ ${2:-} == --site ]]; then
-  echo "Публикую сайт на API Gateway."
-  sed "s/__FUNCTION_ID__/$function_id/g" server/site-gateway.yaml > "$work_dir/gateway.yaml"
-  gateway_id=$(find_resource_id serverless api-gateway)
-  if [[ -z "$gateway_id" ]]; then
-    gateway_id=$(yc serverless api-gateway create --name "$resource_name" --folder-id "$folder_id" \
-      --spec "$work_dir/gateway.yaml" --format json | jq -er .id)
-  else
-    yc serverless api-gateway update --id "$gateway_id" --spec "$work_dir/gateway.yaml"
-  fi
-  domain=$(yc serverless api-gateway get --id "$gateway_id" --format json | jq -er .domain)
-  if [[ ! "$domain" =~ ^[a-z0-9-]+\.apigw\.yandexcloud\.net$ ]]; then
-    echo "Не удалось подтвердить адрес сайта API Gateway." >&2
-    exit 1
-  fi
-  curl --silent --show-error --fail --retry 4 --retry-all-errors --max-time 10 \
-    --output "$work_dir/site.html" "https://$domain/"
-  grep -q 'room-form' "$work_dir/site.html"
-  printf '\nАдрес сайта: https://%s/\n' "$domain"
+if [[ "$mode" == --site ]]; then
+  publish_site "$function_id"
 fi
