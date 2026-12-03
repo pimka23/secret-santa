@@ -18,6 +18,17 @@ for tool in yc jq node npm curl; do
   fi
 done
 
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)'; then
+  if [[ ${SANTA_NODE_BOOTSTRAPPED:-} == 1 ]]; then
+    echo "Не удалось запустить Node.js 22 в Cloud Shell." >&2
+    exit 2
+  fi
+  echo "Запускаю Node.js 22 для подготовки таблицы."
+  export SANTA_NODE_BOOTSTRAPPED=1
+  exec npm exec --yes --package=node@22 --package=npm@10 -- \
+    bash "$project_dir/server/deploy-yandex.sh" "$folder_id"
+fi
+
 work_dir=$(mktemp -d)
 trap 'rm -rf -- "$work_dir"' EXIT
 
