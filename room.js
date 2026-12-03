@@ -1,5 +1,3 @@
-import { withHash } from "./draw.mjs";
-
 const productionApiOrigin = "https://secret-santa-rooms.pimka23.workers.dev";
 const apiOrigin = location.hostname === "localhost" ? "http://localhost:8787" : productionApiOrigin;
 const $ = id => document.getElementById(id);
@@ -48,7 +46,9 @@ function remembered(id, role) {
 }
 
 function link(role, id, key) {
-  return withHash(location.href, role + "=" + id + (key ? "." + key : ""));
+  const url = new URL("room.html", location.href);
+  url.hash = role + "=" + id + (key ? "." + key : "");
+  return url.href;
 }
 
 function readView() {
