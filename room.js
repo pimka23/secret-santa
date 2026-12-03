@@ -1,5 +1,6 @@
 const productionApiOrigin = "https://secret-santa-rooms.pimka23.workers.dev";
 const apiOrigin = location.hostname === "localhost" ? "http://localhost:8787" : productionApiOrigin;
+const regionalEndpoint = "";
 const $ = id => document.getElementById(id);
 const form = $("room-form");
 const roomTitle = $("room-title");
@@ -47,30 +48,43 @@ function remembered(id, role) {
 
 function link(role, id, key) {
   const url = new URL("room.html", location.href);
-  url.hash = role + "=" + id + (key ? "." + key : "");
+  url.hash = role + (view.regional ? "-ru" : "") + "=" + id + (key ? "." + key : "");
   return url.href;
 }
 
 function readView() {
-  if (!location.hash) return { role: "create" };
-  const invitation = /^#join=([a-f0-9]{32})$/.exec(location.hash);
-  if (invitation) return { role: "join", id: invitation[1] };
-  const privateLink = /^#(host|member)=([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(location.hash);
+  if (!location.hash) return { role: "create", regional: Boolean(regionalEndpoint) };
+  const invitation = /^#join(-ru)?=([a-f0-9]{32})$/.exec(location.hash);
+  if (invitation) return { role: "join", id: invitation[2], regional: Boolean(invitation[1]) };
+  const privateLink = /^#(host|member)(-ru)?=([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(location.hash);
   if (!privateLink) return { role: "invalid" };
-  const [, role, id, key] = privateLink;
-  return { role, id, key };
+  const [, role, region, id, key] = privateLink;
+  return { role, id, key, regional: Boolean(region) };
 }
 
 async function request(path, { key, method = "GET", data } = {}) {
+  const resource = "/api/rooms" + path;
   const headers = {};
-  if (key) headers.Authorization = "Bearer " + key;
+  let url = apiOrigin + resource;
+  if (view.regional) {
+    if (!regionalEndpoint) return { problem: "network" };
+    url = new URL(regionalEndpoint);
+    url.searchParams.set("path", resource);
+    if (key) headers["X-Santa-Key"] = key;
+  } else if (key) {
+    headers.Authorization = "Bearer " + key;
+  }
   if (data) headers["Content-Type"] = "application/json";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch(apiOrigin + "/api/rooms" + path, { method, headers, body: JSON.stringify(data) });
+    const response = await fetch(url, { method, headers, body: JSON.stringify(data), signal: controller.signal });
     const payload = await response.json();
     return response.ok ? { payload } : { problem: payload.error ?? "network" };
   } catch {
     return { problem: "network" };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

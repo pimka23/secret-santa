@@ -23,3 +23,13 @@ npx wrangler@4 dev --port 8787 --var APP_ORIGIN:http://localhost:3000
 Откройте `http://localhost:3000/room.html`.
 
 Для публикации разверните Worker командой `npx wrangler@4 deploy` из корня репозитория. Конфигурация привязывает Durable Object и разрешает запросы с `https://pimka23.github.io`. Укажите HTTPS-адрес Worker в `productionApiOrigin` в `room.js` и в правиле `connect-src` в `room.html`. В GitHub откройте **Settings → Pages** и выберите **Deploy from a branch**, ветку `main` и папку `/ (root)`.
+
+## Развёртывание в Yandex Cloud
+
+Этот вариант использует прямой HTTPS-адрес Cloud Functions и базу YDB Serverless. Для небольшого семейного розыгрыша предусмотрены [нетарифицируемые месячные лимиты](https://yandex.cloud/ru/docs/billing/concepts/serverless-free-tier). Для создания ресурсов нужен платёжный аккаунт. Превышение лимитов оплачивается по тарифу.
+
+1. Создайте YDB в режиме **Serverless** и выполните `server/rooms.yql` в редакторе YDB.
+2. Создайте сервисный аккаунт с ролью `ydb.editor` на эту базу. Выберите его в настройках версии Cloud Functions, чтобы функция получала временные учётные данные через сервис метаданных.
+3. Создайте функцию на **Node.js 22** с точкой входа `server/yandex-function.handler`. Загрузите ZIP с `package.json`, `package-lock.json`, `draw.mjs`, `server/worker.mjs`, `server/ydb-storage.mjs` и `server/yandex-function.js`. Установите тайм-аут 10 секунд.
+4. Укажите переменную `YDB_CONNECTION_STRING` со значением Endpoint базы, включая путь в параметре `database`. Переменная `APP_ORIGIN` по умолчанию равна `https://pimka23.github.io`. Включите публичный вызов функции для приглашённых участников.
+5. Укажите публичный HTTPS-адрес функции в `regionalEndpoint` в `room.js` и опубликуйте обновление GitHub Pages. Новые комнаты будут использовать YDB. Уже созданные комнаты продолжат обращаться к прежнему Worker по своим ссылкам.

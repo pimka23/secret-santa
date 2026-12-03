@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS santa_rooms (
+    id Utf8 NOT NULL,
+    room Utf8,
+    expires_at Timestamp NOT NULL,
+    PRIMARY KEY (id)
+) WITH (TTL = Interval("PT0S") ON expires_at);
