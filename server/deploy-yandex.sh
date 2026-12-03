@@ -11,7 +11,7 @@ resource_name=secret-santa-rooms
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$project_dir"
 
-for tool in yc jq node npm zip curl; do
+for tool in yc jq node npm curl; do
   if ! command -v "$tool" >/dev/null; then
     echo "В Cloud Shell не найдена команда $tool." >&2
     exit 2
@@ -21,10 +21,11 @@ done
 work_dir=$(mktemp -d)
 trap 'rm -rf -- "$work_dir"' EXIT
 
-zip -q "$work_dir/function.zip" package.json package-lock.json draw.mjs \
-  server/worker.mjs server/yandex-function.js server/ydb-storage.mjs
-printf '%s\n' 'export { handler } from "./server/yandex-function.js";' > "$work_dir/index.js"
-zip -q -j "$work_dir/function.zip" "$work_dir/index.js"
+function_source="$work_dir/function"
+mkdir -p "$function_source/server"
+cp package.json package-lock.json draw.mjs "$function_source/"
+cp server/worker.mjs server/yandex-function.js server/ydb-storage.mjs "$function_source/server/"
+printf '%s\n' 'export { handler } from "./server/yandex-function.js";' > "$function_source/index.js"
 
 echo "Устанавливаю зависимости для подготовки таблицы."
 npm ci --ignore-scripts --no-audit --no-fund
@@ -88,7 +89,7 @@ fi
 
 yc serverless function version create --function-id "$function_id" \
   --runtime nodejs22 --entrypoint index.handler --memory 256MB --execution-timeout 10s \
-  --source-path "$work_dir/function.zip" --service-account-id "$service_account_id" \
+  --source-path "$function_source" --service-account-id "$service_account_id" \
   --environment "YDB_CONNECTION_STRING=$database_endpoint"
 yc serverless function allow-unauthenticated-invoke --id "$function_id"
 
