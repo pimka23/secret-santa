@@ -2,7 +2,6 @@ const productionApiOrigin = "https://secret-santa-rooms.pimka23.workers.dev";
 const localDevelopment = location.hostname === "localhost";
 const yandexSite = location.hostname.endsWith(".apigw.yandexcloud.net");
 const apiOrigin = localDevelopment ? "http://localhost:8787" : productionApiOrigin;
-const regionalEndpoint = localDevelopment ? "" : "https://functions.yandexcloud.net/d4e9qoef5fj9i7fu3662";
 const $ = id => document.getElementById(id);
 const form = $("room-form");
 const roomTitle = $("room-title");
@@ -55,7 +54,7 @@ function link(role, id, key) {
 }
 
 function readView() {
-  if (!location.hash) return { role: "create", regional: yandexSite || Boolean(regionalEndpoint) };
+  if (!location.hash) return { role: "create", regional: yandexSite };
   const invitation = /^#join(-ru)?=([a-f0-9]{32})$/.exec(location.hash);
   if (invitation) return { role: "join", id: invitation[2], regional: Boolean(invitation[1]) };
   const privateLink = /^#(host|member)(-ru)?=([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(location.hash);
@@ -67,17 +66,10 @@ function readView() {
 async function request(path, { key, method = "GET", data } = {}) {
   const resource = "/api/rooms" + path;
   const headers = {};
-  let url = apiOrigin + resource;
-  if (yandexSite) {
-    url = resource;
-    if (key) headers["X-Santa-Key"] = key;
-  } else if (view.regional) {
-    if (!regionalEndpoint) return { problem: "network" };
-    url = new URL(regionalEndpoint);
-    url.searchParams.set("path", resource);
-    if (key) headers["X-Santa-Key"] = key;
-  } else if (key) {
-    headers.Authorization = "Bearer " + key;
+  const url = yandexSite ? resource : apiOrigin + resource;
+  if (key) {
+    if (yandexSite) headers["X-Santa-Key"] = key;
+    else headers.Authorization = "Bearer " + key;
   }
   if (data) headers["Content-Type"] = "application/json";
   const controller = new AbortController();
@@ -162,12 +154,12 @@ async function route() {
   $("room-member-status").textContent = "";
   error.hidden = true;
   roomTitle.textContent = "Тайный Санта";
-  if (!apiOrigin) {
-    intro.textContent = "Закрытый розыгрыш появится после подключения сервиса жеребьёвки.";
-    return;
-  }
   if (view.role === "invalid") {
     intro.textContent = "Проверьте, что скопировали ссылку целиком.";
+    return;
+  }
+  if (view.regional && !yandexSite) {
+    intro.textContent = "Эта комната открывается на отдельном сайте в Yandex Cloud. Попросите организатора прислать ссылку с его адреса.";
     return;
   }
   if (view.role === "create") {
