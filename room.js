@@ -1,5 +1,6 @@
 const productionApiOrigin = "https://secret-santa-rooms.pimka23.workers.dev";
 const localDevelopment = location.hostname === "localhost";
+const yandexSite = location.hostname.endsWith(".apigw.yandexcloud.net");
 const apiOrigin = localDevelopment ? "http://localhost:8787" : productionApiOrigin;
 const regionalEndpoint = localDevelopment ? "" : "https://functions.yandexcloud.net/d4e9qoef5fj9i7fu3662";
 const $ = id => document.getElementById(id);
@@ -54,7 +55,7 @@ function link(role, id, key) {
 }
 
 function readView() {
-  if (!location.hash) return { role: "create", regional: Boolean(regionalEndpoint) };
+  if (!location.hash) return { role: "create", regional: yandexSite || Boolean(regionalEndpoint) };
   const invitation = /^#join(-ru)?=([a-f0-9]{32})$/.exec(location.hash);
   if (invitation) return { role: "join", id: invitation[2], regional: Boolean(invitation[1]) };
   const privateLink = /^#(host|member)(-ru)?=([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(location.hash);
@@ -67,7 +68,10 @@ async function request(path, { key, method = "GET", data } = {}) {
   const resource = "/api/rooms" + path;
   const headers = {};
   let url = apiOrigin + resource;
-  if (view.regional) {
+  if (yandexSite) {
+    url = resource;
+    if (key) headers["X-Santa-Key"] = key;
+  } else if (view.regional) {
     if (!regionalEndpoint) return { problem: "network" };
     url = new URL(regionalEndpoint);
     url.searchParams.set("path", resource);

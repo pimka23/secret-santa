@@ -36,12 +36,20 @@ npx wrangler@4 dev --port 8787 --var APP_ORIGIN:http://localhost:3000
 
 ```sh
 santa_dir=$(mktemp -d /tmp/secret-santa.XXXXXX) &&
-git clone --depth 1 https://github.com/pimka23/secret-santa.git "$santa_dir" &&
+git clone --branch yandex-site --depth 1 https://github.com/pimka23/secret-santa.git "$santa_dir" &&
 cd "$santa_dir" &&
 npm_config_cache="$santa_dir/.npm-cache" bash server/deploy-yandex.sh 'ID_КАТАЛОГА'
 ```
 
 Скрипт подготовит YDB Serverless, сервисный аккаунт и функцию. В конце он выведет публичный адрес функции. Укажите его в `regionalEndpoint` в `room.js`, чтобы новые комнаты создавались через YDB.
+
+Чтобы разместить и страницу, и API на одном адресе Yandex Cloud, запустите тот же скрипт с параметром `--site`.
+
+```sh
+npm_config_cache="$PWD/.npm-cache" bash server/deploy-yandex.sh 'ID_КАТАЛОГА' --site
+```
+
+Скрипт обновит функцию, повторно использует существующую YDB и выведет **Адрес сайта** вида `https://<id>.apigw.yandexcloud.net/`. По этому адресу браузер загружает страницу и выполняет все запросы розыгрыша. Ссылки на комнаты, созданные через Yandex Cloud, можно открыть на новом домене, сохранив часть адреса после символа `#`. У [API Gateway](https://yandex.cloud/ru/docs/api-gateway/pricing) есть лимит в 100 000 бесплатных запросов в месяц.
 
 ### Через консоль управления
 

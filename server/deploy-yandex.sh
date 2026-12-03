@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 || ! "$1" =~ ^[a-z0-9]{20}$ ]]; then
-  echo "Укажите ID каталога Yandex Cloud: bash server/deploy-yandex.sh <ID>" >&2
+if [[ $# < 1 || $# > 2 || ! "$1" =~ ^[a-z0-9]{20}$ || ( $# == 2 && "$2" != --site ) ]]; then
+  echo "Укажите ID каталога Yandex Cloud: bash server/deploy-yandex.sh <ID> [--site]" >&2
   exit 2
 fi
 
@@ -26,16 +26,18 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 
   echo "Запускаю Node.js 22 для подготовки таблицы."
   export SANTA_NODE_BOOTSTRAPPED=1
   exec npm exec --yes --package=node@22 --package=npm@10 -- \
-    bash "$project_dir/server/deploy-yandex.sh" "$folder_id"
+    bash "$project_dir/server/deploy-yandex.sh" "$@"
 fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf -- "$work_dir"' EXIT
 
 function_source="$work_dir/function"
-mkdir -p "$function_source/server"
+mkdir -p "$function_source/server" "$function_source/assets"
 cp package.json package-lock.json draw.mjs "$function_source/"
 cp server/worker.mjs server/yandex-function.js server/ydb-storage.mjs "$function_source/server/"
+cp room.html room.js style.css "$function_source/"
+cp assets/star.svg "$function_source/assets/"
 printf '%s\n' 'export { handler } from "./server/yandex-function.js";' > "$function_source/index.js"
 
 echo "Устанавливаю зависимости для подготовки таблицы."
@@ -114,3 +116,24 @@ if ! grep -qi '^access-control-allow-origin: https://pimka23\.github\.io' "$work
   exit 1
 fi
 printf '\nАдрес функции: %s\n' "$function_url"
+
+if [[ ${2:-} == --site ]]; then
+  echo "Публикую сайт на API Gateway."
+  sed "s/__FUNCTION_ID__/$function_id/g" server/site-gateway.yaml > "$work_dir/gateway.yaml"
+  gateway_id=$(find_resource_id serverless api-gateway)
+  if [[ -z "$gateway_id" ]]; then
+    gateway_id=$(yc serverless api-gateway create --name "$resource_name" --folder-id "$folder_id" \
+      --spec "$work_dir/gateway.yaml" --format json | jq -er .id)
+  else
+    yc serverless api-gateway update --id "$gateway_id" --spec "$work_dir/gateway.yaml"
+  fi
+  domain=$(yc serverless api-gateway get --id "$gateway_id" --format json | jq -er .domain)
+  if [[ ! "$domain" =~ ^[a-z0-9-]+\.apigw\.yandexcloud\.net$ ]]; then
+    echo "Не удалось подтвердить адрес сайта API Gateway." >&2
+    exit 1
+  fi
+  curl --silent --show-error --fail --retry 4 --retry-all-errors --max-time 10 \
+    --output "$work_dir/site.html" "https://$domain/"
+  grep -q 'room-form' "$work_dir/site.html"
+  printf '\nАдрес сайта: https://%s/\n' "$domain"
+fi

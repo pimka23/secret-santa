@@ -1,0 +1,45 @@
+openapi: 3.0.0
+info:
+  title: Secret Santa
+  version: 1.0.0
+paths:
+  /:
+    get: &site
+      x-yc-apigateway-integration:
+        type: cloud_functions
+        function_id: __FUNCTION_ID__
+        payload_format_version: "1.0"
+        context:
+          surface: site
+      responses:
+        default:
+          description: Secret Santa response
+  /room.html:
+    get: *site
+  /room.js:
+    get: *site
+  /style.css:
+    get: *site
+  /assets/star.svg:
+    get: *site
+  /api/rooms:
+    post: *site
+  /api/rooms/{id}:
+    parameters:
+      - &roomId
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get: *site
+  /api/rooms/{id}/{action}:
+    parameters:
+      - *roomId
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+    get: *site
+    post: *site
